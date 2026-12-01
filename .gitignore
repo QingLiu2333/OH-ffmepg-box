@@ -1,0 +1,15 @@
+# HarmonyOS build outputs
+**/build/
+**/.cxx/
+**/oh_modules/
+**/.hvigor/
+**/.preview/
+local.properties
+.idea/
+.DS_Store
+
+# Local build environment
+native/build/
+native/ffmpeg-out/
+native/ffmpeg-build*/
+native/tmp/

@@ -1,0 +1,9 @@
+{
+  "name": "libohcaps.so",
+  "version": "1.0.0",
+  "description": "OH hardware codec capability scanner",
+  "main": "",
+  "author": "",
+  "license": "",
+  "types": "./Index.d.ts"
+}

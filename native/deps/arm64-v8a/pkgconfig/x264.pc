@@ -1,0 +1,9 @@
+prefix=P:/OH/build/deps
+libdir=${prefix}/arm64-v8a/lib
+includedir=${prefix}/include
+
+Name: x264
+Description: H.264 encoder
+Version: 164.0.0
+Libs: -L${libdir} -lx264 -lm -lpthread
+Cflags: -I${includedir}

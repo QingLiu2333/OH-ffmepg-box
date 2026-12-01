@@ -1,0 +1,9 @@
+prefix=P:/OH/build/deps
+libdir=${prefix}/arm64-v8a/lib
+includedir=${prefix}/include
+
+Name: opus
+Description: Opus codec
+Version: 1.4.0
+Libs: -L${libdir} -lopus -lm -lpthread
+Cflags: -I${includedir} -I${includedir}/opus

@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "OH ffmepg box 鸿蒙音视频转码工具"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "FFmpeg 软硬编转码工具"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "OH ffmepg box"
+    }
+  ]
+}
