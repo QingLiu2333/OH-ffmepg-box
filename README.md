@@ -2,7 +2,7 @@
 
 HarmonyOS 上的 FFmpeg 转码套壳应用，版本 **1.0.0**。
 
-- 发布 HAP：[`OH ffmpeg box.hap`](https://github.com/QingLiu2333/OH-ffmepg-box/releases/latest/download/OH%20ffmpeg%20box.hap)（未签名）
+- 发布 HAP：[`OH ffmpeg box.hap`](https://github.com/QingLiu2333/OH-ffmepg-box/releases/download/1.0/OH.ffmpeg.box.hap)（未签名；GitHub 会把空格资产名规范为 `OH.ffmpeg.box.hap`，下载后可重命名为 `OH ffmpeg box.hap`）
 - 适用：HarmonyOS 6.1.1 / API 24+，手机 / 平板 / 2in1，arm64-v8a + x86_64
 - 源码：ArkTS / ArkUI + OpenHarmony AVCodec + FFmpeg 8.0.1
 - 许可：GPL-3.0
