@@ -10,5 +10,9 @@
 - LAME — https://lame.sourceforge.io/ (LGPL)
 - Opus — https://opus-codec.org/ (BSD)
 - libvorbis / libogg — https://xiph.org/ (BSD)
+- Monkey's Audio SDK (libmac) — https://www.monkeysaudio.com/ (3-clause BSD)
+  - 源包：`native/third_party/monkeys-audio-sdk.tar.gz`
+- OAC / liboac — https://github.com/AOMediaCodec/oac (BSD-3-Clause-Clear)
+  - 源包：`native/third_party/oac-source.tar.gz`
 - 作者：B 站 清流之风 — https://b23.tv/nNGztSL
 - 作者 GitHub — https://github.com/QingLiu2333

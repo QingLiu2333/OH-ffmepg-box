@@ -1,4 +1,5 @@
 import { FFmpeg, FFAbortController, FFProgressMessageParser } from '@sj/ffmpeg';
+import { fileIo as fs } from '@kit.CoreFileKit';
 import { MediaInfo, buildMediaInfo, parseProbeResult } from '../model/MediaModels';
 
 export class TranscodeSettings {
@@ -15,6 +16,9 @@ export class TranscodeSettings {
   audioMode: string = 'auto';
   audioCodec: string = '';
   audioBitRate: number = 0;
+  audioSampleRate: number = 0;
+  audioBitDepth: number = 16;
+  audioChannelMode: string = 'stereo';
   frameRate: string = '';
   crf: number = 28;
   legacyQuality: number = 4;
@@ -112,7 +116,7 @@ export class TranscodeService {
       } else if (inputCodec.includes('vvc') || inputCodec.includes('266')) {
         cmd.push('-c:v', 'vvc_ohcodec');
       }
-      if (settings.tenBitMode === 'surface') {
+      if (settings.tenBitMode === 'surface' && settings.videoCodec === 'hevc_ohcodec_10') {
         cmd.push('-oh_surface_dec', '1');
       }
     }
@@ -126,20 +130,7 @@ export class TranscodeService {
 
     if (!settings.hasVideo) {
       cmd.push('-vn');
-      if (settings.audioCodec === 'copy' || settings.audioMode === 'copy') {
-        cmd.push('-c:a', 'copy');
-      } else {
-        const audioCodec = settings.audioCodec.length > 0
-          ? settings.audioCodec
-          : TranscodeService.audioCodecForContainer(settings.outputFormat);
-        cmd.push('-c:a', audioCodec);
-        if (!TranscodeService.isLosslessAudio(audioCodec)) {
-          const bitrate = TranscodeService.audioBitrateArg(settings);
-          if (bitrate.length > 0) {
-            cmd.push('-b:a', bitrate);
-          }
-        }
-      }
+      TranscodeService.appendAudioOptions(cmd, settings);
       if (settings.outputFormat === 'm4a') {
         cmd.push('-movflags', '+faststart');
       }
@@ -155,11 +146,24 @@ export class TranscodeService {
       if (TranscodeService.isCrfCodec(codec)) {
         if (codec === 'libaom-av1') {
           cmd.push('-crf', settings.crf.toString(), '-b:v', '0', '-cpu-used', '8', '-row-mt', '1');
+          if (settings.hdr) {
+            cmd.push('-pix_fmt', 'yuv420p10le');
+          }
         } else {
           cmd.push('-preset', 'veryfast', '-crf', settings.crf.toString());
+          if (codec === 'libx265' && settings.hdr) {
+            cmd.push('-pix_fmt', 'yuv420p10le', '-profile:v', 'main10');
+          }
         }
         if (codec === 'libx265' && settings.outputFormat === 'mp4') {
           cmd.push('-tag:v', 'hvc1');
+        }
+        if (settings.hdr) {
+          cmd.push('-color_primaries', 'bt2020', '-color_trc', 'smpte2084',
+            '-colorspace', 'bt2020nc', '-color_range', 'tv');
+          if (codec === 'libx265') {
+            cmd.push('-bsf:v', 'hevc_metadata=colour_primaries=9:transfer_characteristics=16:matrix_coefficients=9:video_full_range_flag=0:level=auto');
+          }
         }
       } else if (TranscodeService.isLegacyCodec(codec)) {
         cmd.push('-q:v', settings.legacyQuality.toString());
@@ -205,19 +209,8 @@ export class TranscodeService {
 
     if (settings.audioMode === 'none') {
       cmd.push('-an');
-    } else if (settings.audioCodec === 'copy' || settings.audioMode === 'copy') {
-      cmd.push('-c:a', 'copy');
     } else {
-      const audioCodec = settings.audioCodec.length > 0
-        ? settings.audioCodec
-        : TranscodeService.audioCodecForContainer(settings.outputFormat);
-      cmd.push('-c:a', audioCodec);
-      if (!TranscodeService.isLosslessAudio(audioCodec)) {
-        const bitrate = TranscodeService.audioBitrateArg(settings);
-        if (bitrate.length > 0) {
-          cmd.push('-b:a', bitrate);
-        }
-      }
+      TranscodeService.appendAudioOptions(cmd, settings);
     }
 
     if (TranscodeService.isFaststartContainer(settings.outputFormat)) {
@@ -225,6 +218,68 @@ export class TranscodeService {
     }
     cmd.push(outputPath);
     return cmd;
+  }
+
+  private static appendAudioOptions(cmd: string[], settings: TranscodeSettings): void {
+    if (settings.audioCodec === 'copy' || settings.audioMode === 'copy') {
+      cmd.push('-c:a', 'copy');
+      return;
+    }
+    const audioCodec = TranscodeService.resolvedAudioCodec(settings);
+    cmd.push('-c:a', audioCodec);
+    if (TranscodeService.isLosslessAudio(audioCodec)) {
+      if (settings.audioSampleRate > 0) {
+        cmd.push('-ar', settings.audioSampleRate.toString());
+      }
+      if (audioCodec === 'flac') {
+        if (settings.audioBitDepth >= 24) {
+          cmd.push('-sample_fmt', 's32', '-bits_per_raw_sample', '24');
+        } else {
+          cmd.push('-sample_fmt', 's16');
+        }
+      }
+      const filter = TranscodeService.audioChannelFilter(settings.audioChannelMode);
+      if (filter.length > 0) {
+        cmd.push('-af', filter);
+      }
+    } else {
+      const bitrate = TranscodeService.audioBitrateArg(settings);
+      if (bitrate.length > 0) {
+        cmd.push('-b:a', bitrate);
+      }
+    }
+  }
+
+  private static resolvedAudioCodec(settings: TranscodeSettings): string {
+    const codec = settings.audioCodec.length > 0
+      ? settings.audioCodec
+      : TranscodeService.audioCodecForContainer(settings.outputFormat);
+    if (codec === 'pcm_s16le') {
+      if (settings.audioBitDepth <= 8) {
+        return 'pcm_u8';
+      }
+      if (settings.audioBitDepth >= 24) {
+        return 'pcm_s24le';
+      }
+    }
+    return codec;
+  }
+
+  private static audioChannelFilter(mode: string): string {
+    switch (mode) {
+      case 'left':
+        return 'pan=mono|c0=c0';
+      case 'right':
+        return 'pan=mono|c0=c1';
+      case 'mix_left':
+        return 'pan=stereo|c0=0.5*c0+0.5*c1|c1=0*c0';
+      case 'mix_right':
+        return 'pan=stereo|c0=0*c0|c1=0.5*c0+0.5*c1';
+      case 'mix_both':
+        return 'pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1';
+      default:
+        return '';
+    }
   }
 
   static buildRemuxCommand(videoPath: string, audioSourcePath: string, outputPath: string,
@@ -246,23 +301,76 @@ export class TranscodeService {
       cmd.push('-movflags', '+faststart');
     }
     if (withAudio) {
-      if (settings.audioCodec === 'copy' || settings.audioMode === 'copy') {
-        cmd.push('-c:a', 'copy');
-      } else {
-        const audioCodec = settings.audioCodec.length > 0
-          ? settings.audioCodec
-          : TranscodeService.audioCodecForContainer(settings.outputFormat);
-        cmd.push('-c:a', audioCodec);
-        if (!TranscodeService.isLosslessAudio(audioCodec)) {
-          const bitrate = TranscodeService.audioBitrateArg(settings);
-          if (bitrate.length > 0) {
-            cmd.push('-b:a', bitrate);
-          }
-        }
-      }
+      TranscodeService.appendAudioOptions(cmd, settings);
     }
     cmd.push(outputPath);
     return cmd;
+  }
+
+  static async testWritablePath(folderPath: string): Promise<boolean> {
+    const probe = `${folderPath}/.write_probe_${Date.now()}.jpg`;
+    try {
+      await FFmpeg.execute([
+        'ffmpeg', '-hide_banner', '-v', 'error', '-y',
+        '-f', 'lavfi', '-i', 'color=c=black:s=2x2:r=1',
+        '-frames:v', '1', '-c:v', 'mjpeg', probe
+      ], {
+        logCallback: (line: string) => {
+        },
+        outputCallback: (line: string) => {
+        }
+      });
+      return true;
+    } catch (err) {
+      return false;
+    } finally {
+      try {
+        fs.unlinkSync(probe);
+      } catch (err) {
+      }
+    }
+  }
+
+  static buildPcmExtractCommand(inputPath: string, pcmPath: string,
+    settings: TranscodeSettings): string[] {
+    const cmd: string[] = ['ffmpeg', '-hide_banner', '-y', '-i', inputPath,
+      '-map', '0:a:0', '-vn'];
+    const nativeCodec = settings.audioCodec;
+    let codec = 'pcm_s16le';
+    let format = 's16le';
+    if (nativeCodec === 'ape') {
+      if (settings.audioBitDepth <= 8) {
+        codec = 'pcm_u8';
+        format = 'u8';
+      } else if (settings.audioBitDepth >= 24) {
+        codec = 'pcm_s24le';
+        format = 's24le';
+      }
+    }
+    cmd.push('-c:a', codec, '-f', format);
+    const sampleRate = nativeCodec === 'oac' ? 48000 :
+      (settings.audioSampleRate > 0 ? settings.audioSampleRate : 44100);
+    cmd.push('-ar', sampleRate.toString());
+    if (nativeCodec === 'oac') {
+      cmd.push('-ac', '2');
+    } else {
+      const filter = TranscodeService.audioChannelFilter(settings.audioChannelMode);
+      if (filter.length > 0) {
+        cmd.push('-af', filter);
+      } else {
+        cmd.push('-ac', '2');
+      }
+    }
+    cmd.push(pcmPath);
+    return cmd;
+  }
+
+  static nativeAudioChannels(settings: TranscodeSettings): number {
+    if (settings.audioCodec === 'oac') {
+      return 2;
+    }
+    return settings.audioChannelMode === 'left' || settings.audioChannelMode === 'right'
+      ? 1 : 2;
   }
 
   static async listEncoders(onLog: (line: string) => void): Promise<void> {
@@ -307,7 +415,8 @@ export class TranscodeService {
   }
 
   private static isLegacyCodec(codec: string): boolean {
-    return codec === 'mpeg4' || codec === 'mpeg2video' || codec === 'mpeg1video' || codec === 'mjpeg';
+    return codec === 'mpeg4' || codec === 'mpeg2video' || codec === 'mpeg1video' ||
+      codec === 'mjpeg' || codec === 'rv20';
   }
 
   private static isHardwareCodec(codec: string): boolean {
@@ -336,6 +445,10 @@ export class TranscodeService {
         return 'mp2';
       case 'webm':
         return 'libopus';
+      case 'rm':
+        return 'ac3';
+      case 'mov':
+        return 'aac';
       case 'mp3':
         return 'libmp3lame';
       case 'flac':
@@ -366,7 +479,8 @@ export class TranscodeService {
   }
 
   private static isLosslessAudio(codec: string): boolean {
-    return codec === 'flac' || codec === 'pcm_s16le';
+    return codec === 'flac' || codec === 'pcm_s16le' || codec === 'pcm_u8' ||
+      codec === 'pcm_s24le';
   }
 
   private static isFaststartContainer(ext: string): boolean {

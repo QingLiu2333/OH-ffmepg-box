@@ -2,7 +2,7 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "OH ffmepg box 鸿蒙音视频转码工具"
+      "value": "OH ffmpeg box 鸿蒙音视频转码工具"
     },
     {
       "name": "EntryAbility_desc",
@@ -10,7 +10,7 @@
     },
     {
       "name": "EntryAbility_label",
-      "value": "OH ffmepg box"
+      "value": "OH ffmpeg box"
     }
   ]
 }

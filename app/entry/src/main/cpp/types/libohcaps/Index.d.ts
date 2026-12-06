@@ -16,6 +16,11 @@ export interface HardwareCapabilities {
 
 declare const ohcaps: {
   getCodecCapabilities(): string;
+  encodeApe(pcmPath: string, outPath: string, sampleRate: number, channels: number,
+    bitsPerSample: number, compressionLevel: number, totalBytes: number): Promise<void>;
+  encodeOac(pcmPath: string, outPath: string, channels: number, bitrate: number,
+    totalBytes: number): Promise<void>;
+  probeOac(path: string): Promise<string>;
 };
 
 export default ohcaps;

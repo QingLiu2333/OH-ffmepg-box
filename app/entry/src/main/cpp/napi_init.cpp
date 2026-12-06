@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 
+#include "audio_codec_napi.h"
+
 #include <multimedia/player_framework/native_avcapability.h>
 #include <multimedia/player_framework/native_avcodec_base.h>
 #include <native_buffer/native_buffer.h>
@@ -122,6 +124,7 @@ static napi_value Init(napi_env env, napi_value exports)
          napi_default, nullptr},
     };
     napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
+    RegisterAudioCodecFunctions(env, exports);
     return exports;
 }
 EXTERN_C_END

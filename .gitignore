@@ -13,3 +13,6 @@ native/build/
 native/ffmpeg-out/
 native/ffmpeg-build*/
 native/tmp/
+
+# Release artifacts
+*.hap

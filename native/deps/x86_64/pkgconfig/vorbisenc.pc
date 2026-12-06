@@ -1,0 +1,10 @@
+prefix=P:/OH/build/deps
+libdir=${prefix}/x86_64/lib
+includedir=${prefix}/include
+
+Name: vorbisenc
+Description: Vorbis encoder
+Version: 1.3.7
+Requires: vorbis
+Libs: -L${libdir} -lvorbisenc -lvorbis -lm
+Cflags: -I${includedir}

@@ -1,4 +1,4 @@
-import { picker } from '@kit.CoreFileKit';
+import { fileUri, picker } from '@kit.CoreFileKit';
 import { common } from '@kit.AbilityKit';
 import fs from '@ohos.file.fs';
 
@@ -7,6 +7,11 @@ const COPY_BUFFER_SIZE = 4 * 1024 * 1024;
 export class PickedFile {
   uri: string = '';
   name: string = '';
+}
+
+export class OutputFolder {
+  uri: string = '';
+  path: string = '';
 }
 
 export interface CopyProgress {
@@ -31,6 +36,72 @@ export class FileService {
     return picked;
   }
 
+  static async pickInputs(context: common.UIAbilityContext, maxCount: number = 200): Promise<PickedFile[]> {
+    const options = new picker.DocumentSelectOptions();
+    options.maxSelectNumber = maxCount;
+    const uris = await new picker.DocumentViewPicker(context).select(options);
+    if (uris === undefined || uris.length === 0) {
+      return [];
+    }
+    const result: PickedFile[] = [];
+    for (const uri of uris) {
+      const picked = new PickedFile();
+      picked.uri = uri;
+      picked.name = FileService.safeNameFromUri(uri);
+      result.push(picked);
+    }
+    return result;
+  }
+
+  static async pickFolder(context: common.UIAbilityContext): Promise<string | undefined> {
+    const options = new picker.DocumentSelectOptions();
+    options.selectMode = picker.DocumentSelectMode.FOLDER;
+    options.maxSelectNumber = 1;
+    const uris = await new picker.DocumentViewPicker(context).select(options);
+    if (uris === undefined || uris.length === 0) {
+      return undefined;
+    }
+    return uris[0];
+  }
+
+  static async listFolderMedia(folderUri: string): Promise<PickedFile[]> {
+    const names = fs.listFileSync(folderUri, { recursion: true });
+    const result: PickedFile[] = [];
+    const root = folderUri.endsWith('/') ? folderUri.substring(0, folderUri.length - 1) : folderUri;
+    for (const name of names) {
+      if (!FileService.isMediaFile(name)) {
+        continue;
+      }
+      const relative = name.startsWith('/') ? name.substring(1) : name;
+      const picked = new PickedFile();
+      picked.uri = `${root}/${relative}`;
+      picked.name = FileService.safeNameFromUri(relative);
+      result.push(picked);
+      if (result.length >= 500) {
+        break;
+      }
+    }
+    return result;
+  }
+
+  private static isMediaFile(name: string): boolean {
+    const lower = name.toLowerCase();
+    const dot = lower.lastIndexOf('.');
+    if (dot < 0) {
+      return false;
+    }
+    const ext = lower.substring(dot);
+    return ['.mp4', '.mkv', '.mov', '.avi', '.mpg', '.mpeg', '.ts', '.m2ts', '.webm',
+      '.flv', '.wmv', '.rm', '.rmvb', '.3gp', '.m4v', '.mp3', '.m4a', '.aac',
+      '.flac', '.wav', '.ogg', '.opus', '.ac3', '.wma', '.ape'].indexOf(ext) >= 0;
+  }
+
+  static joinDocumentUri(folderUri: string, name: string): string {
+    const root = folderUri.endsWith('/') ? folderUri.substring(0, folderUri.length - 1) : folderUri;
+    const safeName = name.replace(/[\\/:*?"<>|]/g, '_');
+    return `${root}/${encodeURIComponent(safeName)}`;
+  }
+
   static async pickSave(context: common.UIAbilityContext, fileName: string, suffixChoices: string[]): Promise<string | undefined> {
     const options = new picker.DocumentSaveOptions();
     options.newFileNames = [fileName];
@@ -40,6 +111,96 @@ export class FileService {
       return undefined;
     }
     return uris[0];
+  }
+
+  static async pickSaveMany(context: common.UIAbilityContext, fileNames: string[]): Promise<string[]> {
+    if (fileNames.length === 0) {
+      return [];
+    }
+    const options = new picker.DocumentSaveOptions();
+    options.newFileNames = fileNames;
+    const uris = await new picker.DocumentViewPicker(context).save(options);
+    return uris ?? [];
+  }
+
+  static async prepareDateOutputFolder(context: common.UIAbilityContext): Promise<OutputFolder | undefined> {
+    const now = new Date();
+    const dateName = `${now.getFullYear()}.${now.getMonth() + 1}.${now.getDate()}`;
+    const options = new picker.DocumentSaveOptions();
+    options.pickerMode = picker.DocumentPickerMode.DOWNLOAD;
+    const uris = await new picker.DocumentViewPicker(context).save(options);
+    if (uris === undefined || uris.length === 0) {
+      return undefined;
+    }
+    const rootUri = uris[0].endsWith('/') ? uris[0].substring(0, uris[0].length - 1) : uris[0];
+    const root = new OutputFolder();
+    root.uri = rootUri;
+    root.path = new fileUri.FileUri(rootUri).path;
+    const datePath = `${root.path}/${dateName}`;
+    const dateUri = `${rootUri}/${dateName}`;
+    const actualPath = FileService.ensureDateFolder(datePath, dateUri);
+    if (actualPath.length > 0 && FileService.testFolderWrite(actualPath)) {
+      root.path = actualPath;
+      root.uri = dateUri;
+    }
+    return root;
+  }
+
+  private static testFolderWrite(folderPath: string): boolean {
+    const probe = `${folderPath}/.write_probe_${Date.now()}.tmp`;
+    let fd = -1;
+    try {
+      fd = fs.openSync(probe, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC).fd;
+      fs.writeSync(fd, 'ok');
+      fs.closeSync(fd);
+      fd = -1;
+      fs.unlinkSync(probe);
+      return true;
+    } catch (err) {
+      return false;
+    } finally {
+      if (fd >= 0) {
+        try {
+          fs.closeSync(fd);
+        } catch (err) {
+        }
+      }
+      try {
+        fs.unlinkSync(probe);
+      } catch (err) {
+      }
+    }
+  }
+
+  static ensureOutputFolder(folder: OutputFolder): string {
+    try {
+      fs.accessSync(folder.path);
+      return folder.path;
+    } catch (err) {
+    }
+    return FileService.ensureDateFolder(folder.path, folder.uri);
+  }
+
+  private static ensureDateFolder(datePath: string, dateUri: string): string {
+    try {
+      fs.accessSync(datePath);
+      return datePath;
+    } catch (accessErr) {
+      // The date folder does not exist yet.
+    }
+    try {
+      fs.mkdirSync(datePath, true);
+      return datePath;
+    } catch (pathErr) {
+      try {
+        fs.mkdirSync(dateUri, true);
+        const uriPath = new fileUri.FileUri(dateUri).path;
+        fs.accessSync(uriPath);
+        return uriPath;
+      } catch (uriErr) {
+        return '';
+      }
+    }
   }
 
   static safeNameFromUri(uri: string): string {
@@ -104,6 +265,14 @@ export class FileService {
     }
   }
 
+  static async copySandboxToDocumentPath(srcPath: string, destUri: string): Promise<void> {
+    try {
+      await fs.copyFile(srcPath, destUri);
+    } catch (err) {
+      await FileService.copySandboxToUri(srcPath, destUri);
+    }
+  }
+
   static async copySandboxToUri(srcPath: string, destUri: string,
     onProgress?: CopyProgressCallback, isCancelled?: CancelCheck): Promise<void> {
     let srcFd = -1;
@@ -115,7 +284,8 @@ export class FileService {
         const dst = fs.openSync(destUri, fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);
         dstFd = dst.fd;
       } catch (err) {
-        const dst = fs.openSync(destUri, fs.OpenMode.WRITE_ONLY);
+        const dst = fs.openSync(destUri,
+          fs.OpenMode.WRITE_ONLY | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
         dstFd = dst.fd;
       }
       await FileService.pump(srcFd, dstFd, onProgress, isCancelled);

@@ -1,0 +1,9 @@
+prefix=P:/OH/build/deps
+libdir=${prefix}/x86_64/lib
+includedir=${prefix}/include
+
+Name: libmp3lame
+Description: MP3 encoder
+Version: 3.100
+Libs: -L${libdir} -lmp3lame -lm
+Cflags: -I${includedir}

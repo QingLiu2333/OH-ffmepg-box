@@ -1,0 +1,9 @@
+prefix=P:/OH/build/deps
+libdir=${prefix}/x86_64/lib
+includedir=${prefix}/include
+
+Name: x265
+Description: H.265 encoder
+Version: 4.1.0
+Libs: -L${libdir} -lx265 -lc++_shared -lm -lpthread
+Cflags: -I${includedir}
