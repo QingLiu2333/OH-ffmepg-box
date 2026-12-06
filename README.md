@@ -73,3 +73,7 @@ hvigorw assembleHap --mode module -p product=default -p buildMode=release --no-d
 - Surface 模式需要硬解 + 10-bit 源 + 原始分辨率。
 - 硬编受设备能力限制，H.266 硬解需要麒麟 9020+/API 26 或同级设备。
 - 未签名 HAP 需要安装方自行完成 HarmonyOS 签名。
+
+## SoC 规格参考
+
+![麒麟 SoC 编解码规格](麒麟soc编解码规格一览.png)
