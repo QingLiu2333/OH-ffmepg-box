@@ -2,7 +2,7 @@
 
 HarmonyOS 上的 FFmpeg 转码套壳应用，版本 **1.0.0**（包名 `com.qingliu.ffmpegbox`）。
 
-- 发布 HAP：[`OH ffmpeg box.hap`](https://github.com/QingLiu2333/OH-ffmepg-box/releases/download/1.0/OH.ffmpeg.box.hap)（release 证书/profile 已签名；GitHub 会把空格资产名规范为 `OH.ffmpeg.box.hap`，下载后可重命名为 `OH ffmpeg box.hap`）
+- 发布 HAP：[`OH ffmpeg box.hap`](https://github.com/QingLiu2333/OH-ffmepg-box/releases/download/1.0/OH.ffmpeg.box.hap)（未签名；GitHub 会把空格资产名规范为 `OH.ffmpeg.box.hap`，下载后可重命名为 `OH ffmpeg box.hap`）
 - 适用：HarmonyOS 6.1.1 / API 24+，手机 / 平板 / 2in1，arm64-v8a + x86_64
 - 源码：ArkTS / ArkUI + OpenHarmony AVCodec + FFmpeg 8.0.1
 - 许可：GPL-3.0
@@ -42,7 +42,7 @@ CHANGELOG.md                 更新记录
 
 ## 直接使用
 
-1. 安装 `OH ffmpeg box.hap`（release 签名版本）。
+1. 使用自己的 HarmonyOS 证书/profile 对 `OH ffmpeg box.hap` 签名后安装。
 2. 导入视频或音频，选择编码、容器和音频参数后开始转码。
 3. 宽屏模式会直接输出到应用下载目录的日期子目录；手机模式使用系统保存框。
 
@@ -56,7 +56,7 @@ ohpm install
 hvigorw assembleHap --mode module -p product=default -p buildMode=release --no-daemon
 ```
 
-构建配置默认不包含签名信息，源码构建产物为未签名 HAP；本仓库 Release 中的 HAP 已使用 release 证书/profile 签名。
+构建配置不包含签名信息，源码构建产物和 Release HAP 均为未签名。
 
 ## 构建原生库
 
